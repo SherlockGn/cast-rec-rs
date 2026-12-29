@@ -27,15 +27,27 @@ jobs:
 
       - name: Build
         shell: msys2 {0}
+        env:
+          TAG: ${{ github.sha }}
         run: |
           export PATH="/mingw64/bin:$PATH"
-          TAG="$(git rev-parse --short HEAD)"
-          sed -i "s/^version = \".*\"/version = \"$TAG\"/" Cargo.toml
-          cargo build --release
-          BIN="$(find target -name 'cast-rec-rs.exe' -path '*release*' | head -1)"
-          if [ -z "$BIN" ]; then echo 'build produced no exe' >&2; exit 1; fi
+          export PATH="$(cygpath -u "${CARGO_HOME:-$HOME/.cargo}")/bin:$PATH"
+          SHORT="${TAG:0:7}"
+          # The commit id goes into the version as build metadata, so it
+          # stays valid semver.
+          sed -i "s/^version = \".*\"/version = \"0.1.0+$SHORT\"/" Cargo.toml
+          sed -i '/^name = "cast-rec-rs"$/,/^$/ s/^version = ".*"$/version = "0.1.0+'"$SHORT"'"/' Cargo.lock
+          cargo build --release --target x86_64-pc-windows-gnu
+          BIN="target/x86_64-pc-windows-gnu/release/cast-rec-rs.exe"
+          if [ ! -f "$BIN" ]; then
+            BIN="target/release/cast-rec-rs.exe"
+          fi
+          if [ ! -f "$BIN" ]; then
+            BIN="$(find target -maxdepth 3 -name 'cast-rec-rs.exe' -path '*release*' -not -path '*deps*' | head -1)"
+          fi
+          if [ -z "$BIN" ] || [ ! -f "$BIN" ]; then echo 'build produced no exe' >&2; exit 1; fi
           cp "$BIN" cast-rec.exe
-          echo "built $TAG from $BIN"
+          echo "built $SHORT from $BIN"
 
       - name: Delete old releases
         shell: bash
@@ -53,15 +65,16 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.sha }}
         run: |
-          TAG="$(git rev-parse --short HEAD)"
-          gh release create "$TAG" cast-rec.exe --title "$TAG" --notes "Build $TAG" --target "$GITHUB_SHA"
+          SHORT="${TAG:0:7}"
+          gh release create "$SHORT" cast-rec.exe --title "$SHORT" --notes "Build $SHORT" --target "$TAG"
 
           # The fixed "latest" tag always points at the newest build, so the
           # download URL stays valid forever.
           gh release delete latest --yes --cleanup-tags || true
           gh release create latest cast-rec.exe --title "latest" \
-            --notes "Latest build $TAG" --target "$GITHUB_SHA"
+            --notes "Latest build $SHORT" --target "$TAG"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4

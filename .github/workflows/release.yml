@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (gnu toolchain)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable-x86_64-pc-windows-gnu
+
+      - name: Install MSYS2 (mingw-w64 gcc)
+        uses: msys2/setup-msys2@v2
+        with:
+          install: mingw-w64-x86_64-gcc
+          update: true
+
+      - name: Build
+        shell: msys2 {0}
+        run: |
+          export PATH="/mingw64/bin:$PATH"
+          TAG="$(git rev-parse --short HEAD)"
+          sed -i "s/^version = \".*\"/version = \"$TAG\"/" Cargo.toml
+          cargo build --release
+          BIN="$(find target -name 'cast-rec-rs.exe' -path '*release*' | head -1)"
+          if [ -z "$BIN" ]; then echo 'build produced no exe' >&2; exit 1; fi
+          cp "$BIN" cast-rec.exe
+          echo "built $TAG from $BIN"
+
+      - name: Delete old releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r tag; do
+            gh release delete "$tag" --yes --cleanup-tags || true
+          done
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="$(git rev-parse --short HEAD)"
+          gh release create "$TAG" cast-rec.exe --title "$TAG" --notes "Build $TAG"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cast-rec-${{ github.sha }}
+          path: cast-rec.exe

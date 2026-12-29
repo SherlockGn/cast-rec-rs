@@ -42,8 +42,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # Everything except the fixed "latest" tag is removed.
           gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r tag; do
-            gh release delete "$tag" --yes --cleanup-tags || true
+            if [ "$tag" != "latest" ]; then
+              gh release delete "$tag" --yes --cleanup-tags || true
+            fi
           done
 
       - name: Publish release
@@ -52,7 +55,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="$(git rev-parse --short HEAD)"
-          gh release create "$TAG" cast-rec.exe --title "$TAG" --notes "Build $TAG"
+          gh release create "$TAG" cast-rec.exe --title "$TAG" --notes "Build $TAG" --target "$GITHUB_SHA"
+
+          # The fixed "latest" tag always points at the newest build, so the
+          # download URL stays valid forever.
+          gh release delete latest --yes --cleanup-tags || true
+          gh release create latest cast-rec.exe --title "latest" \
+            --notes "Latest build $TAG" --target "$GITHUB_SHA"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4

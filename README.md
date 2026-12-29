@@ -116,6 +116,12 @@ GET  /manifest.webmanifest, /icon-192.png, /icon-512.png,
      /icon-maskable-512.png, /apple-touch-icon.png   PWA assets
 ```
 
+## Downloads
+
+Releases are built by CI on every push. The download link stays the same:
+
+<https://github.com/SherlockGn/cast-rec-rs/releases/latest/download/cast-rec.exe>
+
 ## Device identity
 
 `.state/` next to the executable holds the device UDN (and the AirPlay

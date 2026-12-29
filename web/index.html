@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0f1115">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cast Download">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Cast Download</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1115;
+    --card: #171a21;
+    --line: #262b36;
+    --text: #e6e8ee;
+    --muted: #8b93a7;
+    --accent: #5b9cff;
+    --live: #ff5f6d;
+    --ok: #45d483;
+  }
+  html, body { touch-action: manipulation; }
+  button, a { touch-action: manipulation; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0 16px 48px;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    padding: 18px 0 12px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 20px;
+  }
+  h1 { margin: 0; font-size: 18px; letter-spacing: .3px; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; margin: 26px 0 10px; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .grow { flex: 1; min-width: 0; }
+  .tag {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .tag.live { color: var(--live); border-color: #47242c; background: #241318; }
+  .tag.done { color: var(--ok); border-color: #1f3d2c; background: #12211a; }
+  .tag.failed { color: #ffb454; border-color: #4a3a1c; background: #241d10; }
+  .bar { height: 6px; border-radius: 999px; background: #232834; margin-top: 10px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  .bar.live > i { background: var(--live); }
+  .facts { color: var(--muted); font-size: 12px; margin-top: 8px; display: flex; flex-wrap: wrap; gap: 12px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 10px 2px; }
+  a.dl {
+    color: var(--accent);
+    text-decoration: none;
+    border: 1px solid #23324d;
+    background: #131c2b;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  a.dl:hover { border-color: var(--accent); }
+  button.stop {
+    color: var(--live);
+    background: #241318;
+    border: 1px solid #47242c;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  button.stop:hover { border-color: var(--live); }
+  button.clear {
+    margin-left: 10px;
+    color: var(--live);
+    background: transparent;
+    border: 1px solid #47242c;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    text-transform: none;
+    letter-spacing: 0;
+    cursor: pointer;
+  }
+  button.clear:hover { border-color: var(--live); }
+  .thumb {
+    width: 96px;
+    height: 54px;
+    object-fit: cover;
+    border-radius: 6px;
+    background: #232834;
+    flex: none;
+  }
+  .thumb.missing { display: none; }
+  .playable { cursor: pointer; }
+  .modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: rgba(0, 0, 0, .75);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal.open { display: flex; }
+  .player-box {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px;
+    width: min(960px, 100%);
+  }
+  .player-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .player-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  video {
+    display: block;
+    width: 100%;
+    max-height: 75vh;
+    background: #000;
+    border-radius: 8px;
+  }
+  .sources { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button.src {
+    background: #12211a;
+    color: var(--ok);
+    border: 1px solid #1f3d2c;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  button.src:hover { border-color: var(--ok); }
+  button.src.off {
+    background: transparent;
+    color: var(--muted);
+    border-color: var(--line);
+  }
+  button.src.off:hover { border-color: var(--muted); }
+  button.refresh {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--line);
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  button.refresh:hover { border-color: var(--accent); color: var(--accent); }
+  .err { color: #ff8a8a; font-size: 12px; margin-top: 6px; word-break: break-all; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="device">Cast Download</h1>
+  <div class="meta" id="meta">connecting...</div>
+  <div class="sources">
+    <span id="sources"></span>
+    <button class="refresh" onclick="location.reload()">Refresh</button>
+  </div>
+</header>
+
+<h2>Current downloads</h2>
+<div id="current"></div>
+
+<h2>Live streams</h2>
+<div id="live"></div>
+
+<h2>Downloaded <button class="clear" onclick="clearAll()">Clear all</button></h2>
+<div id="done"></div>
+
+<div class="modal" id="player" onclick="if (event.target === this) closePlayer()">
+  <div class="player-box">
+    <div class="player-head">
+      <span id="player-title"></span>
+      <button class="refresh" onclick="closePlayer()">Close</button>
+    </div>
+    <video id="player-video" controls playsinline></video>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+function bytes(n) {
+  if (!n && n !== 0) return '-';
+  const u = ['B', 'KB', 'MB', 'GB'];
+  let i = 0, v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (i === 0 ? v : v.toFixed(1)) + ' ' + u[i];
+}
+
+function clock(sec) {
+  if (sec === null || sec === undefined) return '-';
+  sec = Math.max(0, Math.floor(sec));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m + ':' + String(s).padStart(2, '0');
+}
+
+function percent(item) {
+  if (!item.duration) return null;
+  return Math.min(100, (item.elapsed / item.duration) * 100);
+}
+
+function escapeHtml(s) {
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function card(item, running) {
+  const p = percent(item);
+  const width = p === null ? 100 : p;
+  const live = item.is_live;
+  let tags = '';
+  if (live) tags += '<span class="tag live">Live</span>';
+  if (running) tags += '<span class="tag">Downloading</span>';
+  if (item.status === 'done') tags += '<span class="tag done">Done</span>';
+  if (item.status === 'failed') tags += '<span class="tag failed">Failed</span>';
+  if (item.status === 'stopped') tags += '<span class="tag">Stopped</span>';
+
+  const facts = [];
+  if (p !== null) facts.push('<span>' + p.toFixed(1) + '%</span>');
+  if (live) facts.push('<span>recorded ' + clock(item.elapsed) + '</span>');
+  if (item.duration) facts.push('<span>total ' + clock(item.duration) + '</span>');
+  facts.push('<span>' + bytes(item.bytes) + '</span>');
+  if (running) facts.push('<span>' + bytes(item.speed) + '/s</span>');
+
+  let action = '';
+  if (running) {
+    action = '<button class="stop" onclick="stop(' + item.id + ')">Stop</button>';
+  } else if (item.status === 'done') {
+    action = '<a class="dl" href="' + item.download_url + '">Download</a>';
+  }
+
+  const err = item.error ? '<div class="err">' + escapeHtml(item.error) + '</div>' : '';
+
+  return '<div class="card">' +
+    '<div class="row">' +
+      '<div class="grow"><div class="name">' + escapeHtml(item.title) + '</div></div>' +
+      tags + action +
+    '</div>' +
+    '<div class="bar' + (live ? ' live' : '') + '"><i style="width:' + width + '%"></i></div>' +
+    '<div class="facts">' + facts.join('') + '</div>' +
+    err +
+  '</div>';
+}
+
+function fileCard(file) {
+  const when = file.modified ? new Date(file.modified * 1000).toLocaleString() : '';
+  const play = ' data-video="' + escapeHtml(file.video_url) + '" data-name="' + escapeHtml(file.name) + '" onclick="playVideo(this)"';
+  return '<div class="card">' +
+    '<div class="row">' +
+      '<img class="thumb playable" src="' + file.thumb_url + '" alt="" loading="lazy"' + play + ' ' +
+        'onerror="this.classList.add(\'missing\')">' +
+      '<div class="grow playable"' + play + '>' +
+        '<div class="name">' + escapeHtml(file.name) + '</div>' +
+        '<div class="facts"><span>' + bytes(file.size) + '</span><span>' + escapeHtml(when) + '</span></div>' +
+      '</div>' +
+      '<a class="dl" href="' + file.download_url + '">Download</a>' +
+    '</div>' +
+  '</div>';
+}
+
+function playVideo(el) {
+  $('player-title').textContent = el.dataset.name || '';
+  const v = $('player-video');
+  v.src = el.dataset.video;
+  $('player').classList.add('open');
+  v.play().catch(function () {});
+}
+
+function closePlayer() {
+  const v = $('player-video');
+  v.pause();
+  v.removeAttribute('src');
+  v.load();
+  $('player').classList.remove('open');
+}
+
+async function clearAll() {
+  if (!confirm('Delete all downloaded files?')) return;
+  await fetch('/api/clear', { method: 'POST' });
+  refresh();
+}
+
+let latest = null;
+const lastHtml = {};
+
+// Only touch the DOM when the markup actually changed, otherwise every poll
+// would recreate the <img> tags and make the thumbnails flash.
+function setHtml(id, html) {
+  if (lastHtml[id] === html) return;
+  lastHtml[id] = html;
+  $(id).innerHTML = html;
+}
+
+function renderSources(data) {
+  const s = data.sources || {};
+  const on = !!(s.dlna || s.airplay);
+  setHtml('sources', '<button class="src' + (on ? '' : ' off') + '" onclick="toggleSource()">' +
+    'Casting: ' + (on ? 'On' : 'Off') + '</button>');
+}
+
+async function toggleSource() {
+  const s = (latest && latest.sources) || {};
+  const action = (s.dlna || s.airplay) ? 'disable' : 'enable';
+  await Promise.all([
+    fetch('/api/sources/dlna/' + action, { method: 'POST' }),
+    fetch('/api/sources/airplay/' + action, { method: 'POST' }),
+  ]);
+  refresh();
+}
+
+async function stop(id) {
+  await fetch('/api/stop/' + id, { method: 'POST' });
+  refresh();
+}
+
+async function refresh() {
+  try {
+    const res = await fetch('/api/state', { cache: 'no-store' });
+    const data = await res.json();
+    render(data);
+  } catch (e) {
+    $('meta').textContent = 'cannot reach the server';
+  }
+}
+
+function render(data) {
+  latest = data;
+  $('device').textContent = data.device;
+  $('meta').textContent = 'http://' + data.ip + ':' + data.port + ' - refreshes every second';
+  renderSources(data);
+
+  const items = data.items || [];
+  const running = items.filter(i => i.status === 'running');
+  const current = running.filter(i => !i.is_live);
+  const live = items.filter(i => i.is_live && i.status === 'running');
+  const files = data.files || [];
+
+  setHtml('current', current.length
+    ? current.map(i => card(i, true)).join('')
+    : '<div class="empty">Nothing is downloading right now</div>');
+
+  setHtml('live', live.length
+    ? live.map(i => card(i, i.status === 'running')).join('')
+    : '<div class="empty">No live streams</div>');
+
+  setHtml('done', files.length
+    ? files.map(fileCard).join('')
+    : '<div class="empty">No finished downloads yet</div>');
+}
+
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>
